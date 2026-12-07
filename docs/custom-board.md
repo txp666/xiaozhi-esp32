@@ -147,6 +147,13 @@ or performance reasons may set `CONFIG_WAKE_WORD_DISABLED=y` in
 `sdkconfig_append`. The build script preserves this opt-out and reports the
 variant's `wake_word_supported` as `false`.
 
+Shared OLED/LCD Kconfig choices do not imply that every listed panel is
+implemented by every board. The build script exposes `display_model` options
+only when the board's own source/config references the corresponding
+`CONFIG_OLED_*` or `CONFIG_LCD_*` symbol. Add the panel initialization and all
+required dimensions/backlight settings together when supporting another
+model. Fixed-display boards without model branches do not expose this option.
+
 ### 3. Implement the Board Class
 
 Create `my_custom_board.cc` containing the board-level implementation.
@@ -433,6 +440,23 @@ The script:
 - Passes the selected build's `name` as the reported firmware variant name.
 - Builds `build/merged-binary.bin` without creating a ZIP by default. Pass
   `--zip` to recreate `releases/v<version>_<name>.zip`.
+
+#### Windows: command line too long
+
+If a Windows build fails with a Ninja `CreateProcess` error because the compiler
+command exceeds the 32,767-character limit, enable CMake/Ninja response files.
+In the same project directory and ESP-IDF terminal where the build failed, run:
+
+```powershell
+idf.py -D CMAKE_NINJA_FORCE_RESPONSE_FILE=ON reconfigure
+idf.py build
+```
+
+This passes compiler arguments via an `@file` instead of expanding them on the
+command line. Repeat the reconfigure command after `idf.py fullclean` or clearing
+the CMake cache. Moving the project to a shorter path (for example `E:\xz`) may
+also help; enabling Windows long-path support does not raise the command-line
+length limit. See the [workaround in #2340](https://github.com/78/xiaozhi-esp32/issues/2340#issuecomment-6317383781).
 
 ### 6. Write the README
 

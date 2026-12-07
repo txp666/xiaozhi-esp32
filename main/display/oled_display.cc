@@ -410,7 +410,7 @@ void OledDisplay::SetupUI_128x32() {
                                    LV_PART_MAIN);
 }
 
-void OledDisplay::SetEmotion(const char* emotion) {
+bool OledDisplay::SetEmotion(const char* emotion) {
     auto lvgl_theme = static_cast<LvglTheme*>(current_theme_);
     const char* utf8 = noto_emoji_get_utf8(emotion);
     const lv_font_t* emotion_font = lvgl_theme->emoji_font()->font();
@@ -420,15 +420,18 @@ void OledDisplay::SetEmotion(const char* emotion) {
     }
     DisplayLockGuard lock(this);
     if (emotion_label_ == nullptr) {
-        return;
+        return false;
     }
     if (utf8 != nullptr) {
         lv_obj_set_style_text_font(emotion_label_, emotion_font, 0);
         lv_label_set_text(emotion_label_, utf8);
-    } else {
-        lv_obj_set_style_text_font(emotion_label_, lvgl_theme->emoji_font()->font(), 0);
-        lv_label_set_text(emotion_label_, NOTO_EMOJI_NEUTRAL);
+        return true;
     }
+    // Neither font has a glyph for this name, so what is shown is the neutral placeholder and
+    // not the emotion that was asked for.
+    lv_obj_set_style_text_font(emotion_label_, lvgl_theme->emoji_font()->font(), 0);
+    lv_label_set_text(emotion_label_, NOTO_EMOJI_NEUTRAL);
+    return false;
 }
 
 void OledDisplay::SetTheme(Theme* theme) {
@@ -443,8 +446,14 @@ void OledDisplay::SetTheme(Theme* theme) {
 
 void OledDisplay::SetPowerSaveMode(bool on) {
     if (panel_) {
+        // NVS key names are limited to 15 characters (NVS_KEY_NAME_MAX_SIZE
+        // includes the null terminator), so keep the key on a constant that
+        // refuses to compile if it ever outgrows the limit.
+        static constexpr char kPowerSaveDisplayOffKey[] = "ps_display_off";
+        static_assert(sizeof(kPowerSaveDisplayOffKey) <= NVS_KEY_NAME_MAX_SIZE,
+                      "NVS key name must fit in 15 characters");
         Settings settings("wifi", false);
-        if (settings.GetBool("power_save_display_off", false)) {
+        if (settings.GetBool(kPowerSaveDisplayOffKey, false)) {
             esp_lcd_panel_disp_on_off(panel_, !on);
         }
     }
